@@ -32,9 +32,8 @@ export default function AuthPage() {
         setPendingActivation({
           email: res.user.email,
           message: res.message,
-          previewUrl: res.verification_preview_url,
         });
-        addToast('Account created! Please check your email to activate.');
+        addToast('Account created! Please check your email inbox to activate.');
       }
     } catch (err) {
       if (err.message.toLowerCase().includes('verify your email')) {
@@ -55,7 +54,6 @@ export default function AuthPage() {
       setPendingActivation({
         email: targetEmail,
         message: res.message,
-        previewUrl: res.preview_url,
       });
       addToast(res.message);
     } catch (err) {
@@ -101,25 +99,6 @@ export default function AuthPage() {
               <p style={{ color: 'var(--ink-muted)', fontSize: '0.92rem', margin: '0 0 18px' }}>
                 {pendingActivation.message} ({pendingActivation.email})
               </p>
-              {pendingActivation.previewUrl && (
-                <div
-                  style={{
-                    marginBottom: 18,
-                    padding: 12,
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--bg-sand)',
-                    fontSize: '0.84rem',
-                  }}
-                >
-                  <strong>Dev Activation Link:</strong>{' '}
-                  <a
-                    href={pendingActivation.previewUrl}
-                    style={{ color: 'var(--primary)', fontWeight: 700, textDecoration: 'underline' }}
-                  >
-                    Activate Account Now
-                  </a>
-                </div>
-              )}
               <button
                 type="button"
                 className="btn btn-outline btn-sm"

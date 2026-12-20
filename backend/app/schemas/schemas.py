@@ -48,7 +48,6 @@ class UserOut(BaseModel):
 class RegisterResponse(BaseModel):
     message: str
     user: UserOut
-    verification_preview_url: Optional[str] = None
 
 
 class ResendVerificationRequest(BaseModel):
@@ -81,7 +80,6 @@ class UserProfileUpdate(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
-    preview_url: Optional[str] = None
 
 
 class TokenResponse(BaseModel):

@@ -55,12 +55,18 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_verification_token(user.id, user.role)
-    preview_url = send_activation_email(user.email, user.full_name, token)
+    sent = send_activation_email(user.email, user.full_name, token)
+    if not sent:
+        db.delete(user)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send verification email. Please check SMTP configuration and try again.",
+        )
 
     return RegisterResponse(
-        message="Account created. Please check your email to activate your account.",
+        message="Account created. Please check your email inbox to activate your account.",
         user=UserOut.model_validate(user),
-        verification_preview_url=preview_url,
     )
 
 
@@ -92,11 +98,13 @@ def resend_verification(payload: ResendVerificationRequest, db: Session = Depend
         return MessageResponse(message="This account is already verified. Please sign in.")
 
     token = create_verification_token(user.id, user.role)
-    preview_url = send_activation_email(user.email, user.full_name, token)
-    return MessageResponse(
-        message="Activation email sent. Please check your inbox.",
-        preview_url=preview_url,
-    )
+    sent = send_activation_email(user.email, user.full_name, token)
+    if not sent:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send verification email. Please check SMTP configuration.",
+        )
+    return MessageResponse(message="Activation email sent. Please check your inbox.")
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -133,14 +141,12 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     """Send a password reset email without leaking account existence."""
     email_norm = payload.email.strip().lower()
     user = db.query(User).filter(User.email == email_norm, User.is_active.is_(True)).first()
-    preview_url = None
     if user:
         token = create_password_reset_token(user.id, user.role)
-        preview_url = send_password_reset_email(user.email, user.full_name, token)
+        send_password_reset_email(user.email, user.full_name, token)
 
     return MessageResponse(
         message="If an account matches that email, a password reset link has been sent.",
-        preview_url=preview_url,
     )
 
 

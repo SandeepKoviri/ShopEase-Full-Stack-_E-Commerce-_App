@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 import pytest
 
@@ -11,7 +11,6 @@ if str(BACKEND_DIR) not in sys.path:
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_shopease.db"
 os.environ["SEED_ON_STARTUP"] = "true"
-os.environ["SMTP_ENABLED"] = "false"
 
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -47,16 +46,23 @@ def test_weak_password_rejected(client: TestClient):
 
 
 def test_register_activation_wishlist_and_checkout_flow(client: TestClient):
-    # 1. Register creates unverified user
-    reg_res = client.post(
-        f"{settings.API_PREFIX}/auth/register",
-        json={"full_name": "Maya Lin", "email": "maya@example.com", "password": "Strong@Password1"},
-    )
+    captured = {}
+
+    def fake_send_activation(to_email: str, full_name: str, token: str) -> bool:
+        captured["token"] = token
+        return True
+
+    # 1. Register creates unverified user & sends activation email
+    with patch("app.routers.auth.send_activation_email", side_effect=fake_send_activation):
+        reg_res = client.post(
+            f"{settings.API_PREFIX}/auth/register",
+            json={"full_name": "Maya Lin", "email": "maya@example.com", "password": "Strong@Password1"},
+        )
     assert reg_res.status_code == 201
     reg_data = reg_res.json()
     assert reg_data["user"]["is_verified"] is False
-    preview_url = reg_data["verification_preview_url"]
-    assert preview_url
+    assert "verification_preview_url" not in reg_data
+    assert captured.get("token")
 
     # 2. Login is blocked before email verification
     blocked_login = client.post(
@@ -66,8 +72,7 @@ def test_register_activation_wishlist_and_checkout_flow(client: TestClient):
     assert blocked_login.status_code == 403
 
     # 3. Activate account via token
-    token = parse_qs(urlparse(preview_url).query)["token"][0]
-    verify_res = client.get(f"{settings.API_PREFIX}/auth/verify-email", params={"token": token})
+    verify_res = client.get(f"{settings.API_PREFIX}/auth/verify-email", params={"token": captured["token"]})
     assert verify_res.status_code == 200
 
     # 4. Login now succeeds
@@ -127,18 +132,24 @@ def test_register_activation_wishlist_and_checkout_flow(client: TestClient):
 
 
 def test_forgot_and_reset_password(client: TestClient):
-    forgot_res = client.post(
-        f"{settings.API_PREFIX}/auth/forgot-password",
-        json={"email": "alex@shopease.com"},
-    )
+    captured = {}
+
+    def fake_send_reset(to_email: str, full_name: str, token: str) -> bool:
+        captured["token"] = token
+        return True
+
+    with patch("app.routers.auth.send_password_reset_email", side_effect=fake_send_reset):
+        forgot_res = client.post(
+            f"{settings.API_PREFIX}/auth/forgot-password",
+            json={"email": "alex@shopease.com"},
+        )
     assert forgot_res.status_code == 200
-    reset_url = forgot_res.json()["preview_url"]
-    assert reset_url
-    reset_token = parse_qs(urlparse(reset_url).query)["token"][0]
+    assert "preview_url" not in forgot_res.json()
+    assert captured.get("token")
 
     reset_res = client.post(
         f"{settings.API_PREFIX}/auth/reset-password",
-        json={"token": reset_token, "new_password": "NewStrong@Password2"},
+        json={"token": captured["token"], "new_password": "NewStrong@Password2"},
     )
     assert reset_res.status_code == 200
 

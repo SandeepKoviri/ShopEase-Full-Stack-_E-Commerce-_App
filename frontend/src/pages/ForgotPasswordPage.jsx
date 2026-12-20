@@ -7,7 +7,6 @@ import { useToast } from '../context/ToastContext';
 export default function ForgotPasswordPage() {
   const { addToast } = useToast();
   const [email, setEmail] = useState('');
-  const [previewUrl, setPreviewUrl] = useState(null);
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -20,7 +19,6 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
       setSent(true);
-      setPreviewUrl(res.preview_url || null);
       addToast(res.message);
     } catch (err) {
       addToast(err.message, 'error');
@@ -59,7 +57,7 @@ export default function ForgotPasswordPage() {
             </button>
           </form>
 
-          {sent && previewUrl && (
+          {sent && (
             <div
               style={{
                 marginTop: 18,
@@ -69,10 +67,7 @@ export default function ForgotPasswordPage() {
                 fontSize: '0.84rem',
               }}
             >
-              <strong>Dev SMTP Preview:</strong>{' '}
-              <a href={previewUrl} style={{ color: 'var(--primary)', fontWeight: 700, textDecoration: 'underline' }}>
-                Click here to reset password
-              </a>
+              If an account matches that email, a password reset link has been sent to your inbox.
             </div>
           )}
 
