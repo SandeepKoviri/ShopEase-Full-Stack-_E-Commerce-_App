@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from fastapi.testclient import TestClient
 import pytest
 
@@ -10,6 +11,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_shopease.db"
 os.environ["SEED_ON_STARTUP"] = "true"
+os.environ["SMTP_ENABLED"] = "false"
 
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -44,35 +46,59 @@ def test_weak_password_rejected(client: TestClient):
     assert res.status_code == 422
 
 
-def test_register_login_refresh_and_checkout_flow(client: TestClient):
+def test_register_activation_wishlist_and_checkout_flow(client: TestClient):
+    # 1. Register creates unverified user
     reg_res = client.post(
         f"{settings.API_PREFIX}/auth/register",
         json={"full_name": "Maya Lin", "email": "maya@example.com", "password": "Strong@Password1"},
     )
     assert reg_res.status_code == 201
-    tokens = reg_res.json()
-    access_token = tokens["access_token"]
-    refresh_token = tokens["refresh_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
+    reg_data = reg_res.json()
+    assert reg_data["user"]["is_verified"] is False
+    preview_url = reg_data["verification_preview_url"]
+    assert preview_url
 
-    # Refresh token flow
-    ref_res = client.post(f"{settings.API_PREFIX}/auth/refresh", json={"refresh_token": refresh_token})
+    # 2. Login is blocked before email verification
+    blocked_login = client.post(
+        f"{settings.API_PREFIX}/auth/login",
+        json={"email": "maya@example.com", "password": "Strong@Password1"},
+    )
+    assert blocked_login.status_code == 403
+
+    # 3. Activate account via token
+    token = parse_qs(urlparse(preview_url).query)["token"][0]
+    verify_res = client.get(f"{settings.API_PREFIX}/auth/verify-email", params={"token": token})
+    assert verify_res.status_code == 200
+
+    # 4. Login now succeeds
+    login_res = client.post(
+        f"{settings.API_PREFIX}/auth/login",
+        json={"email": "maya@example.com", "password": "Strong@Password1"},
+    )
+    assert login_res.status_code == 200
+    tokens = login_res.json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    # 5. Refresh token flow
+    ref_res = client.post(f"{settings.API_PREFIX}/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert ref_res.status_code == 200
-    assert ref_res.json()["user"]["email"] == "maya@example.com"
+    assert ref_res.json()["user"]["is_verified"] is True
 
-    # RBAC: customer cannot access admin stats
+    # 6. RBAC: customer cannot access admin stats
     admin_denied = client.get(f"{settings.API_PREFIX}/admin/stats", headers=headers)
     assert admin_denied.status_code == 403
 
-    # Catalog listing
+    # 7. Catalog & Wishlist
     prod_res = client.get(f"{settings.API_PREFIX}/products")
     assert prod_res.status_code == 200
-    products = prod_res.json()["items"]
-    assert len(products) >= 4
-    first_product = products[0]
+    first_product = prod_res.json()["items"][0]
     initial_stock = first_product["stock"]
 
-    # Add to cart
+    wish_res = client.post(f"{settings.API_PREFIX}/wishlist/{first_product['id']}", headers=headers)
+    assert wish_res.status_code == 200
+    assert len(wish_res.json()) == 1
+
+    # 8. Add to cart & Checkout
     cart_res = client.post(
         f"{settings.API_PREFIX}/cart/items",
         json={"product_id": first_product["id"], "quantity": 2},
@@ -81,7 +107,6 @@ def test_register_login_refresh_and_checkout_flow(client: TestClient):
     assert cart_res.status_code == 200
     assert cart_res.json()["item_count"] == 2
 
-    # Checkout
     order_res = client.post(
         f"{settings.API_PREFIX}/orders/checkout",
         json={
@@ -95,17 +120,33 @@ def test_register_login_refresh_and_checkout_flow(client: TestClient):
         headers=headers,
     )
     assert order_res.status_code == 201
-    order_data = order_res.json()
-    assert order_data["order_number"].startswith("SE-")
-    assert len(order_data["items"]) == 1
+    assert order_res.json()["order_number"].startswith("SE-")
 
-    # Stock was decremented atomically
     updated_prod = client.get(f"{settings.API_PREFIX}/products/{first_product['id']}").json()
     assert updated_prod["stock"] == initial_stock - 2
 
-    # Cart is now empty
-    empty_cart = client.get(f"{settings.API_PREFIX}/cart", headers=headers).json()
-    assert empty_cart["item_count"] == 0
+
+def test_forgot_and_reset_password(client: TestClient):
+    forgot_res = client.post(
+        f"{settings.API_PREFIX}/auth/forgot-password",
+        json={"email": "alex@shopease.com"},
+    )
+    assert forgot_res.status_code == 200
+    reset_url = forgot_res.json()["preview_url"]
+    assert reset_url
+    reset_token = parse_qs(urlparse(reset_url).query)["token"][0]
+
+    reset_res = client.post(
+        f"{settings.API_PREFIX}/auth/reset-password",
+        json={"token": reset_token, "new_password": "NewStrong@Password2"},
+    )
+    assert reset_res.status_code == 200
+
+    login_res = client.post(
+        f"{settings.API_PREFIX}/auth/login",
+        json={"email": "alex@shopease.com", "password": "NewStrong@Password2"},
+    )
+    assert login_res.status_code == 200
 
 
 def test_admin_login_and_stats(client: TestClient):

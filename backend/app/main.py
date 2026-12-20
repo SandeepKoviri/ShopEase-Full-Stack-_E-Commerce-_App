@@ -6,7 +6,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.middleware.security import RateLimitMiddleware, SecurityHeadersMiddleware
-from app.routers import admin, auth, cart, catalog, orders
+from app.routers import admin, auth, cart, catalog, orders, wishlist
 from app.seed import seed_database
 
 
@@ -51,6 +51,7 @@ app.include_router(auth.router, prefix=settings.API_PREFIX)
 app.include_router(catalog.router, prefix=settings.API_PREFIX)
 app.include_router(cart.router, prefix=settings.API_PREFIX)
 app.include_router(orders.router, prefix=settings.API_PREFIX)
+app.include_router(wishlist.router, prefix=settings.API_PREFIX)
 app.include_router(admin.router, prefix=settings.API_PREFIX)
 
 
