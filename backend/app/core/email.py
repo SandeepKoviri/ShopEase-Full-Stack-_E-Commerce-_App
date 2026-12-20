@@ -10,28 +10,41 @@ logger = logging.getLogger("shopease.email")
 
 
 def _send_email(to_email: str, subject: str, html_body: str, text_body: str) -> bool:
-    """Send an email via SMTP when SMTP_ENABLED=true; otherwise log safely in dev."""
-    if not settings.SMTP_ENABLED or not settings.SMTP_USER or not settings.SMTP_PASSWORD:
+    """Send an email via SMTP when SMTP_ENABLED=true; fail gracefully on SMTP errors."""
+    smtp_user = settings.SMTP_USER.strip()
+    smtp_password = settings.SMTP_PASSWORD.strip().replace(" ", "")
+
+    if not settings.SMTP_ENABLED or not smtp_user or not smtp_password:
         logger.info("SMTP disabled/unconfigured. Email to %s | Subject: %s", to_email, subject)
         return False
 
+    from_email = settings.SMTP_FROM_EMAIL.strip() or smtp_user
+    if settings.SMTP_HOST == "smtp.gmail.com" and from_email == "noreply@shopease.com":
+        from_email = smtp_user
+
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
+    msg["From"] = f"{settings.SMTP_FROM_NAME} <{from_email}>"
     msg["To"] = to_email
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
 
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-        if settings.SMTP_USE_TLS:
-            server.starttls()
-        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.send_message(msg)
-    return True
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            server.ehlo()
+            if settings.SMTP_USE_TLS:
+                server.starttls()
+                server.ehlo()
+            server.login(smtp_user, smtp_password)
+            server.send_message(msg)
+        return True
+    except (smtplib.SMTPException, OSError) as exc:
+        logger.warning("Failed to send email to %s via SMTP: %s", to_email, exc)
+        return False
 
 
 def send_activation_email(to_email: str, full_name: str, token: str) -> Optional[str]:
-    """Send account activation email and return dev preview URL when SMTP is disabled."""
+    """Send account activation email and return dev preview URL when SMTP fails or is disabled."""
     activation_url = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={token}"
     safe_name = html.escape(full_name)
     subject = f"Activate your {settings.APP_NAME} account"
@@ -60,7 +73,7 @@ def send_activation_email(to_email: str, full_name: str, token: str) -> Optional
 
 
 def send_password_reset_email(to_email: str, full_name: str, token: str) -> Optional[str]:
-    """Send password reset email and return dev preview URL when SMTP is disabled."""
+    """Send password reset email and return dev preview URL when SMTP fails or is disabled."""
     reset_url = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}"
     safe_name = html.escape(full_name)
     subject = f"Reset your {settings.APP_NAME} password"
