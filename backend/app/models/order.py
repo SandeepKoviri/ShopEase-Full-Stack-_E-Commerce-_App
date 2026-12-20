@@ -21,6 +21,21 @@ class CartItem(Base):
     product = relationship("Product", back_populates="cart_items")
 
 
+class WishlistItem(Base):
+    """Saved wishlist item for a customer."""
+
+    __tablename__ = "wishlist_items"
+    __table_args__ = (UniqueConstraint("user_id", "product_id", name="uq_user_product_wishlist"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    user = relationship("User", back_populates="wishlist_items")
+    product = relationship("Product")
+
+
 class Order(Base):
     """Customer purchase order with server-computed totals."""
 

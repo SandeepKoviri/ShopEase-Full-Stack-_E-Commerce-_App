@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,8 @@ def seed_database(db: Session) -> None:
             hashed_password=hash_password(settings.ADMIN_PASSWORD),
             role="admin",
             is_active=True,
+            is_verified=True,
+            verified_at=datetime.now(timezone.utc),
         )
         db.add(admin)
 
@@ -29,6 +32,8 @@ def seed_database(db: Session) -> None:
             hashed_password=hash_password("ShopEase@2026!"),
             role="customer",
             is_active=True,
+            is_verified=True,
+            verified_at=datetime.now(timezone.utc),
         )
         db.add(demo_user)
 

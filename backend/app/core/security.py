@@ -72,6 +72,24 @@ def create_refresh_token(user_id: int, role: str) -> str:
     )
 
 
+def create_verification_token(user_id: int, role: str) -> str:
+    return create_token(
+        subject=str(user_id),
+        role=role,
+        token_type="verify_email",
+        expires_delta=timedelta(hours=settings.VERIFICATION_TOKEN_EXPIRE_HOURS),
+    )
+
+
+def create_password_reset_token(user_id: int, role: str) -> str:
+    return create_token(
+        subject=str(user_id),
+        role=role,
+        token_type="reset_password",
+        expires_delta=timedelta(minutes=settings.RESET_TOKEN_EXPIRE_MINUTES),
+    )
+
+
 def decode_token(token: str, expected_type: str = "access") -> Dict[str, Any]:
     """Decode and validate a JWT token including its expected type."""
     credentials_exception = HTTPException(

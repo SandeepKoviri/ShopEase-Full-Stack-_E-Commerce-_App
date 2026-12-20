@@ -1,6 +1,6 @@
 from app.models.user import User
 from app.models.catalog import Category, Product, Review
-from app.models.order import CartItem, Order, OrderItem
+from app.models.order import CartItem, Order, OrderItem, WishlistItem
 
 __all__ = [
     "User",
@@ -8,6 +8,7 @@ __all__ = [
     "Product",
     "Review",
     "CartItem",
+    "WishlistItem",
     "Order",
     "OrderItem",
 ]

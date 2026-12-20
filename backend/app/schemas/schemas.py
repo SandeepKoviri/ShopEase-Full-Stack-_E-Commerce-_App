@@ -39,9 +39,49 @@ class UserOut(BaseModel):
     email: EmailStr
     role: str
     is_active: bool
+    is_verified: bool
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    user: UserOut
+    verification_preview_url: Optional[str] = None
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_new_password(cls, v: str) -> str:
+        validate_password_strength(v)
+        return v
+
+
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_profile_name(cls, v: str) -> str:
+        return v.strip()
+
+
+class MessageResponse(BaseModel):
+    message: str
+    preview_url: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
@@ -150,6 +190,15 @@ class CartItemOut(BaseModel):
     product_id: int
     quantity: int
     product: ProductOut
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WishlistItemOut(BaseModel):
+    id: int
+    product_id: int
+    product: ProductOut
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
