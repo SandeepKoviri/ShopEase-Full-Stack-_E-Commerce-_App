@@ -29,8 +29,8 @@ class Settings(BaseSettings):
     RESET_TOKEN_EXPIRE_MINUTES: int = 30
     BCRYPT_ROUNDS: int = 12
 
-    # Database (MySQL or SQLite)
-    DB_ENGINE: str = "sqlite"
+    # Database (MySQL by default)
+    DB_ENGINE: str = "mysql"
     DB_HOST: str = "127.0.0.1"
     DB_PORT: int = 3306
     DB_USER: str = "root"

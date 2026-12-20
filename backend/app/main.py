@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import settings
-from app.core.database import Base, SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine, ensure_mysql_database
 from app.middleware.security import RateLimitMiddleware, SecurityHeadersMiddleware
 from app.routers import admin, auth, cart, catalog, orders, wishlist
 from app.seed import seed_database
@@ -12,7 +12,8 @@ from app.seed import seed_database
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Create database tables and seed initial data on startup if enabled in .env."""
+    """Ensure MySQL database exists, create tables, and seed initial data on startup."""
+    ensure_mysql_database()
     Base.metadata.create_all(bind=engine)
     if settings.SEED_ON_STARTUP:
         db = SessionLocal()
