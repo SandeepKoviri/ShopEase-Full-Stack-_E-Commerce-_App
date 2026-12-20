@@ -1,0 +1,1 @@
+"""ShopEase FastAPI Backend Package."""
