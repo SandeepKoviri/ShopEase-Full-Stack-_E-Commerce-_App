@@ -39,36 +39,42 @@ def seed_database(db: Session) -> None:
 
     db.flush()
 
-    if db.query(Category).count() == 0:
-        categories = [
-            Category(
-                name="Audio & Tech",
-                slug="audio-tech",
-                description="Studio-grade headphones, tactile keyboards, and minimalist desk essentials.",
-                image_url="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80",
-            ),
-            Category(
-                name="Home & Living",
-                slug="home-living",
-                description="Handcrafted ceramics, warm ambient lighting, and organic textiles.",
-                image_url="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
-            ),
-            Category(
-                name="Apparel",
-                slug="apparel",
-                description="Tailored heavyweight cottons, merino layers, and everyday essentials.",
-                image_url="https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=80",
-            ),
-            Category(
-                name="Carry & Travel",
-                slug="carry-travel",
-                description="Weatherproof backpacks, leather folios, and modular travel gear.",
-                image_url="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80",
-            ),
-        ]
-        db.add_all(categories)
-        db.flush()
-        cat_map = {c.slug: c.id for c in categories}
+    desired_categories = [
+        Category(
+            name="Audio & Tech",
+            slug="audio-tech",
+            description="Studio-grade headphones, tactile keyboards, and minimalist desk essentials.",
+            image_url="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80",
+        ),
+        Category(
+            name="Home & Living",
+            slug="home-living",
+            description="Handcrafted ceramics, warm ambient lighting, and organic textiles.",
+            image_url="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
+        ),
+        Category(
+            name="Apparel",
+            slug="apparel",
+            description="Tailored heavyweight cottons, merino layers, and everyday essentials.",
+            image_url="https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=80",
+        ),
+        Category(
+            name="Carry & Travel",
+            slug="carry-travel",
+            description="Weatherproof backpacks, leather folios, and modular travel gear.",
+            image_url="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80",
+        ),
+    ]
+    cat_map = {}
+    for cat in desired_categories:
+        existing_cat = db.query(Category).filter(Category.slug == cat.slug).first()
+        if not existing_cat:
+            db.add(cat)
+            db.flush()
+            existing_cat = cat
+        cat_map[existing_cat.slug] = existing_cat.id
+
+    if db.query(Product).count() == 0:
 
         products = [
             Product(
