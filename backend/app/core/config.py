@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import List
+from urllib.parse import quote_plus
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -17,16 +18,35 @@ class Settings(BaseSettings):
     API_PREFIX: str = "/api/v1"
     BACKEND_HOST: str = "127.0.0.1"
     BACKEND_PORT: int = 8000
+    FRONTEND_URL: str = "http://127.0.0.1:5173"
 
     # Security & JWT
     SECRET_KEY: str = "change-this-secret-in-env"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    VERIFICATION_TOKEN_EXPIRE_HOURS: int = 24
+    RESET_TOKEN_EXPIRE_MINUTES: int = 30
     BCRYPT_ROUNDS: int = 12
 
-    # Database
-    DATABASE_URL: str = "sqlite:///./shopease.db"
+    # Database (MySQL or SQLite)
+    DB_ENGINE: str = "sqlite"
+    DB_HOST: str = "127.0.0.1"
+    DB_PORT: int = 3306
+    DB_USER: str = "root"
+    DB_PASSWORD: str = ""
+    DB_NAME: str = "shopease_db"
+    DATABASE_URL: str = ""
+
+    # Email / SMTP
+    SMTP_ENABLED: bool = False
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "noreply@shopease.com"
+    SMTP_FROM_NAME: str = "ShopEase"
+    SMTP_USE_TLS: bool = True
 
     # CORS & Hosts
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -66,11 +86,19 @@ class Settings(BaseSettings):
 
     @property
     def resolved_database_url(self) -> str:
-        """Resolve relative SQLite paths against the repository root."""
-        if self.DATABASE_URL.startswith("sqlite:///./"):
-            rel_path = self.DATABASE_URL.replace("sqlite:///./", "", 1)
-            return f"sqlite:///{(ROOT_DIR / rel_path).as_posix()}"
-        return self.DATABASE_URL
+        """Build MySQL or SQLite SQLAlchemy URL from .env configuration."""
+        if self.DATABASE_URL:
+            if self.DATABASE_URL.startswith("sqlite:///./"):
+                rel_path = self.DATABASE_URL.replace("sqlite:///./", "", 1)
+                return f"sqlite:///{(ROOT_DIR / rel_path).as_posix()}"
+            return self.DATABASE_URL
+
+        if self.DB_ENGINE.lower() == "mysql":
+            user = quote_plus(self.DB_USER)
+            password = quote_plus(self.DB_PASSWORD)
+            return f"mysql+pymysql://{user}:{password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}?charset=utf8mb4"
+
+        return f"sqlite:///{(ROOT_DIR / 'shopease.db').as_posix()}"
 
 
 settings = Settings()
