@@ -1,11 +1,30 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Star } from 'lucide-react';
+import { Heart, Plus, Star } from 'lucide-react';
+import { apiRequest } from '../api/client';
 import { formatMoney } from '../config/env';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 
 export default function ProductCard({ product }) {
+  const { user } = useAuth();
   const { addToCart } = useCart();
+  const { addToast } = useToast();
+
+  const handleSaveWishlist = async (e) => {
+    e.preventDefault();
+    if (!user) {
+      addToast('Sign in to save items to your wishlist.', 'error');
+      return;
+    }
+    try {
+      await apiRequest(`/wishlist/${product.id}`, { method: 'POST' });
+      addToast(`Saved "${product.title}" to wishlist.`);
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
 
   return (
     <article className="card product-card">
@@ -14,6 +33,28 @@ export default function ProductCard({ product }) {
         {product.badge && (
           <span className="badge badge-primary product-badge-pos">{product.badge}</span>
         )}
+        <button
+          type="button"
+          onClick={handleSaveWishlist}
+          aria-label="Save to wishlist"
+          style={{
+            position: 'absolute',
+            top: 10,
+            right: 10,
+            width: 34,
+            height: 34,
+            borderRadius: '50%',
+            border: 'none',
+            background: 'rgba(255,255,255,0.9)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: 'var(--accent)',
+          }}
+        >
+          <Heart size={16} />
+        </button>
       </Link>
 
       <div className="product-body">

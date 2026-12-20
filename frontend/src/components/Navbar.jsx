@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ShoppingBag, ShieldCheck, LogOut, User, Package } from 'lucide-react';
+import { ShoppingBag, ShieldCheck, LogOut, User, Heart } from 'lucide-react';
 import { ENV, formatMoney } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -34,9 +34,14 @@ export default function Navbar() {
             Collection
           </NavLink>
           {user && (
-            <NavLink to="/orders" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              Orders
-            </NavLink>
+            <>
+              <NavLink to="/orders" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                Orders
+              </NavLink>
+              <NavLink to="/wishlist" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                Wishlist
+              </NavLink>
+            </>
           )}
           {user?.role === 'admin' && (
             <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
@@ -56,8 +61,11 @@ export default function Navbar() {
 
           {user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Link to="/orders" className="btn btn-ghost btn-sm" title="My Orders">
-                <Package size={16} />
+              <Link to="/wishlist" className="btn btn-ghost btn-sm" title="Wishlist" aria-label="Wishlist">
+                <Heart size={16} />
+              </Link>
+              <Link to="/profile" className="btn btn-ghost btn-sm" title="Profile">
+                <User size={16} />
                 <span style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.full_name.split(' ')[0]}
                 </span>

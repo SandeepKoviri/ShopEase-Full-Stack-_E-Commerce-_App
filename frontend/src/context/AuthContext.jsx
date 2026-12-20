@@ -43,9 +43,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: JSON.stringify({ full_name, email, password }),
     });
-    setTokens(data.access_token, data.refresh_token);
-    setUser(data.user);
-    return data.user;
+    return data;
   };
 
   const logout = () => {
